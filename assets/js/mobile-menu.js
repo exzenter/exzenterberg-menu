@@ -12,11 +12,27 @@
 
 		if (!panel || !overlay || !clip) return;
 
-		// If a custom slide content block exists, use it instead of the generated menu
-		var slideContent = document.getElementById('fsm-slide-content');
-		if (slideContent) {
-			panel.innerHTML = slideContent.innerHTML;
-			slideContent.style.display = 'none';
+		// Handle custom block anchor content
+		var contentShared  = document.getElementById('fsm-slide-content');
+		var contentMobile  = document.getElementById('fsm-slide-content-mobile');
+		var contentDesktop = document.getElementById('fsm-slide-content-desktop');
+
+		if (contentMobile || contentDesktop) {
+			// Split mode via block anchors — build split structure
+			panel.classList.add('fsm-panel--split');
+			panel.innerHTML =
+				'<div class="fsm-viewport-content" data-viewport="mobile">' +
+				(contentMobile ? contentMobile.innerHTML : (contentShared ? contentShared.innerHTML : '')) +
+				'</div>' +
+				'<div class="fsm-viewport-content" data-viewport="desktop">' +
+				(contentDesktop ? contentDesktop.innerHTML : (contentShared ? contentShared.innerHTML : '')) +
+				'</div>';
+			if (contentMobile)  contentMobile.style.display  = 'none';
+			if (contentDesktop) contentDesktop.style.display = 'none';
+			if (contentShared)  contentShared.style.display  = 'none';
+		} else if (contentShared) {
+			panel.innerHTML = contentShared.innerHTML;
+			contentShared.style.display = 'none';
 		}
 
 		// Find the navigation block with our data attributes
@@ -28,6 +44,11 @@
 			topOffset: navBlock ? parseInt(navBlock.dataset.fsmTopOffset, 10) || 0 : 0,
 			alwaysBurger: navBlock ? navBlock.dataset.fsmAlwaysBurger === '1' : false,
 		};
+
+		// Set initial active viewport for split panels
+		if (panel.classList.contains('fsm-panel--split')) {
+			setActiveViewport();
+		}
 
 		// Find the TT5 mobile menu toggle button
 		var toggleBtn = document.querySelector(
@@ -76,10 +97,18 @@
 			if (!settings.alwaysBurger && window.innerWidth > settings.breakpoint && isOpen) {
 				closeMenu();
 			}
+			if (panel.classList.contains('fsm-panel--split')) {
+				setActiveViewport();
+			}
 		});
 
 		// Prevent TT5 from opening its full-screen menu on mobile
 		preventThemeMenu();
+	}
+
+	function setActiveViewport() {
+		var viewport = window.innerWidth > settings.breakpoint ? 'desktop' : 'mobile';
+		panel.setAttribute('data-active', viewport);
 	}
 
 	function preventThemeMenu() {

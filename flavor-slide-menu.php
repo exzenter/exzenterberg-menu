@@ -31,10 +31,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * 3. Custom Slide-Content (beliebige Blocks im Panel):
  *    - Einen Group-Block im Header-Template UNTERHALB des Navigation-Blocks einfuegen
- *    - Im Group-Block: Erweitert → HTML-Anker → "fsm-slide-content" eintragen
+ *    - Im Group-Block: Erweitert → HTML-Anker eintragen:
+ *        "fsm-slide-content"         → gilt fuer beide Breakpoints
+ *        "fsm-slide-content-mobile"  → nur unterhalb des Breakpoints
+ *        "fsm-slide-content-desktop" → nur oberhalb des Breakpoints
  *    - Beliebige Blocks in den Group-Block packen
- *    → Das Plugin erkennt diesen Block automatisch und verwendet ihn als Panel-Inhalt.
- *      Der Original-Block wird auf der Seite ausgeblendet.
+ *    → Das Plugin erkennt diese Anker automatisch und verwendet den Inhalt als Panel-Inhalt.
+ *      Die Original-Bloecke werden auf der Seite ausgeblendet.
+ *    → Wenn mobile- UND desktop-Anker vorhanden: JS wechselt den Inhalt beim Resize automatisch.
  */
 
 define( 'FSM_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -64,6 +68,10 @@ function fsm_register_block_attributes() {
 			'default' => 768,
 		);
 		$block_type->attributes['fsmMenuSlug'] = array(
+			'type'    => 'string',
+			'default' => '',
+		);
+		$block_type->attributes['fsmMenuSlugDesktop'] = array(
 			'type'    => 'string',
 			'default' => '',
 		);
@@ -173,6 +181,7 @@ function fsm_render_navigation_block( $block_content, $block ) {
 	$top_offset        = max( -500, min( 500, intval( $attrs['fsmTopOffset'] ?? 0 ) ) );
 	$always_show_burger = ! empty( $attrs['fsmAlwaysShowBurger'] );
 	$menu_slug         = sanitize_text_field( $attrs['fsmMenuSlug'] ?? '' );
+	$menu_slug_desktop = sanitize_text_field( $attrs['fsmMenuSlugDesktop'] ?? '' );
 	$bg_color          = sanitize_hex_color( $attrs['fsmBackgroundColor'] ?? '' );
 	$text_color        = sanitize_hex_color( $attrs['fsmTextColor'] ?? '' );
 
@@ -198,7 +207,15 @@ function fsm_render_navigation_block( $block_content, $block ) {
 	);
 
 	// Build the menu panel HTML
-	$menu_html = fsm_build_menu_panel( $menu_slug, $block );
+	// If a separate desktop menu is set, render both wrapped separately
+	$has_split = $menu_slug_desktop !== '' && $menu_slug_desktop !== $menu_slug;
+	if ( $has_split ) {
+		$mobile_inner  = fsm_build_menu_inner( $menu_slug, $block );
+		$desktop_inner = fsm_build_menu_inner( $menu_slug_desktop, $block );
+		$menu_html     = fsm_wrap_split_panel( $mobile_inner, $desktop_inner );
+	} else {
+		$menu_html = fsm_build_menu_panel( $menu_slug, $block );
+	}
 
 	// Build inline color overrides
 	$color_css = '';
@@ -274,26 +291,52 @@ function fsm_render_navigation_block( $block_content, $block ) {
 add_filter( 'render_block', 'fsm_render_navigation_block', 10, 2 );
 
 /**
- * Build the slide-down menu panel HTML.
+ * Build the slide-down menu panel HTML (single content for all viewports).
  */
 function fsm_build_menu_panel( $menu_slug, $block ) {
+	$inner = fsm_build_menu_inner( $menu_slug, $block );
+
+	$html  = '<div class="fsm-overlay" aria-hidden="true"></div>';
+	$html .= '<div class="fsm-clip" id="fsm-clip">';
+	$html .= '<nav class="fsm-panel" id="fsm-panel" aria-label="' . esc_attr__( 'Mobile Menu', 'flavor-slide-menu' ) . '" aria-hidden="true">';
+	$html .= $inner;
+	$html .= '</nav></div>';
+
+	return $html;
+}
+
+/**
+ * Build split panel with separate mobile and desktop content.
+ */
+function fsm_wrap_split_panel( $mobile_inner, $desktop_inner ) {
+	$html  = '<div class="fsm-overlay" aria-hidden="true"></div>';
+	$html .= '<div class="fsm-clip" id="fsm-clip">';
+	$html .= '<nav class="fsm-panel fsm-panel--split" id="fsm-panel" aria-label="' . esc_attr__( 'Mobile Menu', 'flavor-slide-menu' ) . '" aria-hidden="true">';
+	$html .= '<div class="fsm-viewport-content" data-viewport="mobile">' . $mobile_inner . '</div>';
+	$html .= '<div class="fsm-viewport-content" data-viewport="desktop">' . $desktop_inner . '</div>';
+	$html .= '</nav></div>';
+
+	return $html;
+}
+
+/**
+ * Get just the inner menu HTML (ul list) for a given menu slug.
+ */
+function fsm_build_menu_inner( $menu_slug, $block ) {
 	$menu_id = 0;
 
-	// If a specific menu was chosen, use it
 	if ( ! empty( $menu_slug ) ) {
 		$menu_id = intval( $menu_slug );
 	}
 
-	// If no specific menu, try to get the ref from the navigation block
 	if ( ! $menu_id && ! empty( $block['attrs']['ref'] ) ) {
-		// The navigation block uses a wp_navigation post; get its menu items
 		$nav_post = get_post( intval( $block['attrs']['ref'] ) );
 		if ( $nav_post ) {
-			return fsm_build_panel_from_nav_post( $nav_post );
+			$blocks = parse_blocks( $nav_post->post_content );
+			return '<ul class="fsm-menu-list">' . fsm_render_nav_blocks( $blocks ) . '</ul>';
 		}
 	}
 
-	// Fallback: find any menu
 	if ( ! $menu_id ) {
 		$menus = wp_get_nav_menus();
 		if ( ! empty( $menus ) ) {
@@ -310,22 +353,21 @@ function fsm_build_menu_panel( $menu_slug, $block ) {
 		return '';
 	}
 
-	return fsm_build_panel_from_items( $menu_items );
+	return fsm_build_items_inner( $menu_items );
 }
 
 /**
- * Build panel from a wp_navigation post (block-based nav).
+ * Build panel from a wp_navigation post (block-based nav) - legacy wrapper.
  */
 function fsm_build_panel_from_nav_post( $nav_post ) {
 	$blocks = parse_blocks( $nav_post->post_content );
+	$inner  = '<ul class="fsm-menu-list">' . fsm_render_nav_blocks( $blocks ) . '</ul>';
 
 	$html  = '<div class="fsm-overlay" aria-hidden="true"></div>';
 	$html .= '<div class="fsm-clip" id="fsm-clip">';
 	$html .= '<nav class="fsm-panel" id="fsm-panel" aria-label="' . esc_attr__( 'Mobile Menu', 'flavor-slide-menu' ) . '" aria-hidden="true">';
-	$html .= '<ul class="fsm-menu-list">';
-	$html .= fsm_render_nav_blocks( $blocks );
-	$html .= '</ul></nav>';
-	$html .= '</div>';
+	$html .= $inner;
+	$html .= '</nav></div>';
 
 	return $html;
 }
@@ -383,9 +425,9 @@ function fsm_render_nav_blocks( $blocks ) {
 }
 
 /**
- * Build panel from classic menu items.
+ * Build inner menu list HTML from classic menu items (no wrapper).
  */
-function fsm_build_panel_from_items( $menu_items ) {
+function fsm_build_items_inner( $menu_items ) {
 	$sorted   = array();
 	$children = array();
 	foreach ( $menu_items as $item ) {
@@ -396,10 +438,7 @@ function fsm_build_panel_from_items( $menu_items ) {
 		}
 	}
 
-	$html  = '<div class="fsm-overlay" aria-hidden="true"></div>';
-	$html .= '<div class="fsm-clip" id="fsm-clip">';
-	$html .= '<nav class="fsm-panel" id="fsm-panel" aria-label="' . esc_attr__( 'Mobile Menu', 'flavor-slide-menu' ) . '" aria-hidden="true">';
-	$html .= '<ul class="fsm-menu-list">';
+	$html = '<ul class="fsm-menu-list">';
 
 	foreach ( $sorted as $item ) {
 		$has_children = isset( $children[ $item->ID ] );
@@ -430,7 +469,21 @@ function fsm_build_panel_from_items( $menu_items ) {
 		$html .= '</li>';
 	}
 
-	$html .= '</ul></nav>';
-	$html .= '</div>';
+	$html .= '</ul>';
+	return $html;
+}
+
+/**
+ * Legacy: build full panel from classic menu items.
+ */
+function fsm_build_panel_from_items( $menu_items ) {
+	$inner = fsm_build_items_inner( $menu_items );
+
+	$html  = '<div class="fsm-overlay" aria-hidden="true"></div>';
+	$html .= '<div class="fsm-clip" id="fsm-clip">';
+	$html .= '<nav class="fsm-panel" id="fsm-panel" aria-label="' . esc_attr__( 'Mobile Menu', 'flavor-slide-menu' ) . '" aria-hidden="true">';
+	$html .= $inner;
+	$html .= '</nav></div>';
+
 	return $html;
 }

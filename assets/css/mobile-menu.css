@@ -103,4 +103,13 @@
 	opacity: 0.85;
 }
 
+/* Split viewport content — JS sets data-active on panel */
+.fsm-panel--split [data-viewport] {
+	display: none;
+}
+.fsm-panel--split[data-active="mobile"] [data-viewport="mobile"],
+.fsm-panel--split[data-active="desktop"] [data-viewport="desktop"] {
+	display: block;
+}
+
 /* Hide on screens above breakpoint — actual breakpoint is handled by inline CSS from PHP */

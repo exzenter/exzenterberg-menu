@@ -35,6 +35,7 @@
 			var fsmTopOffset = attributes.fsmTopOffset !== undefined ? attributes.fsmTopOffset : 0;
 			var fsmAlwaysShowBurger = attributes.fsmAlwaysShowBurger || false;
 			var fsmMenuSlug = attributes.fsmMenuSlug || '';
+			var fsmMenuSlugDesktop = attributes.fsmMenuSlugDesktop || '';
 			var fsmBackgroundColor = attributes.fsmBackgroundColor || '';
 			var fsmTextColor = attributes.fsmTextColor || '';
 
@@ -135,14 +136,26 @@
 									},
 								}),
 								createElement(SelectControl, {
-									label: __('Menu Source', 'flavor-slide-menu'),
+									label: __('Menu Source (Mobile)', 'flavor-slide-menu'),
 									value: fsmMenuSlug,
 									options: menus,
 									onChange: function (value) {
 										setAttributes({ fsmMenuSlug: value });
 									},
 									help: __(
-										'Choose a specific menu or use the same one assigned to this navigation block.',
+										'Used below the breakpoint. Leave empty to use the navigation block menu.',
+										'flavor-slide-menu'
+									),
+								}),
+								createElement(SelectControl, {
+									label: __('Menu Source (Desktop)', 'flavor-slide-menu'),
+									value: fsmMenuSlugDesktop,
+									options: menus,
+									onChange: function (value) {
+										setAttributes({ fsmMenuSlugDesktop: value });
+									},
+									help: __(
+										'Used above the breakpoint when "Always Show Burger" is on. Leave empty to use the same menu as mobile.',
 										'flavor-slide-menu'
 									),
 								}),
