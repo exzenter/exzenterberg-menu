@@ -1,0 +1,106 @@
+/* Flavor Slide Menu - Slide-down overlay panel */
+
+.fsm-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	background: rgba(0, 0, 0, 0.4);
+	opacity: 0;
+	visibility: hidden;
+	z-index: 9997;
+	pointer-events: none;
+}
+
+.fsm-overlay.fsm-open {
+	opacity: 1;
+	visibility: visible;
+	pointer-events: auto;
+}
+
+.fsm-clip {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	z-index: 9998;
+	pointer-events: none;
+}
+
+.fsm-panel {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	transform: translateX(-50%) translateY(-100%);
+	width: 100%;
+	max-width: var(--wp--style--global--wide-size, 1400px);
+	max-height: 70vh;
+	overflow-y: auto;
+	background-color: var(--wp--preset--color--base, #fff);
+	color: var(--wp--preset--color--contrast, #000);
+	visibility: hidden;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+	-webkit-overflow-scrolling: touch;
+	pointer-events: auto;
+}
+
+.fsm-panel.fsm-open {
+	transform: translateX(-50%) translateY(0);
+	visibility: visible;
+}
+
+/* Menu list */
+.fsm-menu-list {
+	list-style: none;
+	margin: 0;
+	padding: 1rem 1.5rem;
+}
+
+.fsm-menu-item {
+	border-bottom: 1px solid var(--wp--preset--color--contrast-3, rgba(0, 0, 0, 0.08));
+}
+
+.fsm-menu-item:last-child {
+	border-bottom: none;
+}
+
+.fsm-menu-link {
+	display: block;
+	padding: 0.85rem 0;
+	color: var(--wp--preset--color--contrast, #000);
+	text-decoration: none;
+	font-size: var(--wp--preset--font-size--medium, 1rem);
+	font-family: var(--wp--preset--font-family--body, inherit);
+	transition: opacity 0.15s ease;
+}
+
+.fsm-menu-link:hover,
+.fsm-menu-link:focus {
+	opacity: 0.7;
+}
+
+/* Submenus - always visible */
+.fsm-submenu {
+	list-style: none;
+	margin: 0;
+	padding: 0 0 0 1.25rem;
+}
+
+.fsm-submenu-link {
+	font-size: var(--wp--preset--font-size--small, 0.9rem);
+	padding: 0.6rem 0;
+}
+
+.fsm-submenu-deep {
+	padding-left: 1.25rem;
+}
+
+.fsm-submenu-deep-link {
+	font-size: 0.85rem;
+	opacity: 0.85;
+}
+
+/* Hide on screens above breakpoint — actual breakpoint is handled by inline CSS from PHP */
