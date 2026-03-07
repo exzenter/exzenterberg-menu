@@ -112,4 +112,11 @@
 	display: block;
 }
 
+/* Hide slide-content source blocks — content is cloned into the panel by JS */
+#fsm-slide-content,
+#fsm-slide-content-mobile,
+#fsm-slide-content-desktop {
+	display: none !important;
+}
+
 /* Hide on screens above breakpoint — actual breakpoint is handled by inline CSS from PHP */
